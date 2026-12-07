@@ -1,0 +1,114 @@
+== Positive controls (legitimate access must work)
+PASS  signup trigger created Alice's profile with her name
+PASS  owner can read own rows: academic_sessions
+PASS  owner can read own rows: semesters
+PASS  owner can read own rows: courses
+PASS  owner can read own rows: course_topics
+PASS  owner can read own rows: lecture_schedules
+PASS  owner can read own rows: study_sessions
+PASS  owner can read own rows: study_preferences
+PASS  owner can read own rows: tasks
+PASS  owner can read own rows: notes
+PASS  owner can read own rows: flashcards
+PASS  owner can read own rows: flashcard_reviews
+PASS  owner can read own rows: quizzes
+PASS  owner can read own rows: quiz_questions
+PASS  owner can read own rows: quiz_attempts
+PASS  owner can read own rows: examinations
+PASS  owner can read own rows: uploaded_materials
+PASS  owner can read own rows: notifications
+PASS  any student can read the university reference list
+== Read isolation: Bob cannot see any of Alice's rows
+PASS  bob sees 0 of alice's rows: academic_sessions
+PASS  bob sees 0 of alice's rows: semesters
+PASS  bob sees 0 of alice's rows: courses
+PASS  bob sees 0 of alice's rows: course_topics
+PASS  bob sees 0 of alice's rows: lecture_schedules
+PASS  bob sees 0 of alice's rows: study_sessions
+PASS  bob sees 0 of alice's rows: study_preferences
+PASS  bob sees 0 of alice's rows: tasks
+PASS  bob sees 0 of alice's rows: notes
+PASS  bob sees 0 of alice's rows: flashcards
+PASS  bob sees 0 of alice's rows: flashcard_reviews
+PASS  bob sees 0 of alice's rows: quizzes
+PASS  bob sees 0 of alice's rows: quiz_questions
+PASS  bob sees 0 of alice's rows: quiz_attempts
+PASS  bob sees 0 of alice's rows: examinations
+PASS  bob sees 0 of alice's rows: uploaded_materials
+PASS  bob sees 0 of alice's rows: notifications
+PASS  bob cannot read alice's profile
+PASS  bob cannot fetch alice's note by guessed id
+PASS  bob cannot fetch alice's course by guessed id
+PASS  bob cannot read alice's note body
+PASS  bob's note list contains only his own
+== Write isolation: Bob cannot modify or delete Alice's rows
+PASS  bob UPDATE of alice's course affects 0 rows and changes nothing
+PASS  bob DELETE of alice's note affects 0 rows and the note survives
+PASS  bob DELETE of alice's flashcard affects 0 rows
+PASS  bob cannot INSERT a note owned by alice
+PASS  bob cannot reassign his own note to alice
+PASS  bob cannot attach his note to alice's course (composite FK)
+PASS  bob cannot move his course into alice's semester (composite FK)
+PASS  bob cannot log a review against alice's flashcard
+PASS  bob cannot attach his study session to alice's course
+== Profile protection
+PASS  bob UPDATE of alice's profile affects 0 rows
+PASS  students cannot change a profile id
+PASS  students cannot insert profiles directly
+PASS  students cannot delete profiles directly
+PASS  student can update own profile
+== Unauthenticated access
+PASS  anon role cannot read courses
+PASS  anon role cannot read notes
+PASS  anon role cannot read profiles
+PASS  anon role cannot read quiz_questions
+PASS  authenticated role with NO user identity sees 0 notes
+PASS  authenticated role with NO user identity cannot insert
+PASS  anon cannot call submit_quiz_attempt
+PASS  anon cannot call delete_my_account
+== Quiz integrity and answer-key protection
+PASS  answer key column is not selectable
+PASS  select * on quiz_questions is denied (it would include the key)
+PASS  question text/options remain readable without the key
+PASS  students cannot forge a score by updating an attempt
+PASS  server-side scoring: 1 of 2 correct
+PASS  score, total and submission time are persisted on the attempt row
+PASS  wrong answers are not revealed in the stored score; both-correct scores 2/2
+PASS  an attempt cannot be submitted twice
+PASS  bob cannot submit alice's attempt (indistinguishable from nonexistent)
+PASS  bob cannot fetch alice's answer key
+PASS  owner can fetch her own answer key (practice quiz)
+PASS  answer key is LOCKED during an in-progress exam-mode attempt
+PASS  answer key unlocks after the exam-mode attempt is submitted
+PASS  bob cannot start an attempt on alice's quiz (composite FK)
+== Notifications
+PASS  students cannot create notifications directly
+PASS  owner can mark her notification read
+PASS  bob cannot mark alice's notification read (0 rows)
+PASS  students cannot rewrite notification text
+== Private storage bucket policies (shimmed storage.objects)
+PASS  owner can see her own object
+PASS  bob cannot see alice's object
+PASS  bob cannot delete alice's object
+PASS  bob cannot overwrite alice's object
+PASS  bob cannot upload into alice's folder
+PASS  bob cannot upload into the root or a foreign folder
+PASS  bob can upload into his own folder
+PASS  bucket is private with a 10 MB limit and a MIME allow-list
+PASS  metadata row cannot point into another student's folder
+PASS  metadata rejects disallowed MIME type
+PASS  metadata rejects files over 10 MB
+PASS  metadata rejects executable extensions
+== Data integrity constraints
+PASS  lecture must end after it starts
+PASS  study session must end after it starts
+PASS  study session capped at 16 hours
+PASS  course colour must be a hex value
+PASS  course code format enforced
+PASS  recurrence rule restricted to a safe grammar
+PASS  only one current academic session per student
+PASS  duplicate course code in the same semester is rejected
+== Account deletion
+PASS  deleting alice removes her user, profile and every private row; bob is untouched
+
+102 passed, 0 failed, 102 total

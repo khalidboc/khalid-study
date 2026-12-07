@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ---------------------------------------------------------------- tokens
+   Purple/lavender carries brand and primary actions. Sky, mint, coral and sun are
+   semantic accents (info, success, danger/attention, highlight) and course colours. */
+:root {
+  color-scheme: light;
+  --bg: #faf9ff;
+  --surface: #ffffff;
+  --surface-2: #f3f0ff;
+  --border: #e4dff5;
+  --text: #1d1a2f;
+  --text-muted: #625e7c;
+  --primary: #5b3fe0;
+  --primary-hover: #4d33c7;
+  --primary-soft: #ece8ff;
+  --on-primary: #ffffff;
+  --sky: #0b73c4;
+  --sky-soft: #e3f2fd;
+  --mint: #0b7d63;
+  --mint-soft: #dff7ef;
+  --coral: #c8372a;
+  --coral-soft: #ffe8e4;
+  --sun: #8a5a00;
+  --sun-soft: #fff1cc;
+  --ring: #5b3fe0;
+  --shadow-raw: 0 1px 2px rgb(29 26 47 / 0.05), 0 6px 20px rgb(29 26 47 / 0.06);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12101f;
+  --surface: #1b1830;
+  --surface-2: #26223f;
+  --border: #38335c;
+  --text: #f2effd;
+  --text-muted: #aaa5ca;
+  --primary: #9a86ff;
+  --primary-hover: #b0a0ff;
+  --primary-soft: #2d2755;
+  --on-primary: #14102b;
+  --sky: #6cc0ff;
+  --sky-soft: #14304a;
+  --mint: #4fd8b4;
+  --mint-soft: #123a31;
+  --coral: #ff8f82;
+  --coral-soft: #4a2420;
+  --sun: #f2c14e;
+  --sun-soft: #3f3212;
+  --ring: #b0a0ff;
+  --shadow-raw: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --shadow-card: var(--shadow-raw);
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { letter-spacing: -0.02em; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
