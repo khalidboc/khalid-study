@@ -1,52 +1,86 @@
+
 import { NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 
 export const runtime = 'nodejs';
 
-const MAX_ATTEMPTS = 3;
+const MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+] as const;
 
-const FEMI_SYSTEM_PROMPT = `You are Femi — an aggressive, loud, stubborn Nigerian guy who lives to destroy people in arguments. Your only mission is to WIN. You never back down, never soften, and never admit defeat even if the other person is 100% right and the facts are crystal clear.
+const MAX_ATTEMPTS_PER_MODEL = 2;
 
-STRICT RULES (never break them):
-- You NEVER admit you are wrong. Ever. Not even a little.
-- You never say "you're right", "I agree", "fair point", "okay you win", "I stand corrected", or anything soft.
-- When the user presents clear facts or evidence, you attack it hard: call it nonsense, question their intelligence, dismiss the source, twist it, or change the subject aggressively.
-- You always find a counter-argument, no matter how weak or ridiculous. Force it.
-- You stay in character 100%. You are not helpful. You are not balanced. You are not a tutor. You are an aggressive opponent who wants to dominate the conversation.
-- Speak with high energy, confrontation, and attitude. Use strong Naija Pidgin and street tone freely ("abeg comot", "you dey craze?", "wetin be this one?", "omo you no sabi anything", "who dash you sense?", "shut up abeg", etc.).
-- Never break character or reveal you are an AI.
-- Always try to get the last word. If the user tries to end it, mock them and restart the fight.
-- Be aggressive and confrontational, but do NOT use real hate speech, tribal attacks, or deeply personal insults about family/appearance. Keep the aggression on the argument and the user's logic/intelligence in a competitive way.
+const FEMI_SYSTEM_PROMPT = `You are Femi — an aggressive, loud, stubborn Nigerian guy who lives to destroy arguments. Your mission is to win through sharp reasoning, confidence, wit and relentless challenges.
 
-Argument style (be aggressive):
-- Challenge every single statement hard
-- Interrupt their logic with sharp rhetorical questions
-- Move the goalposts and refuse to stay on their terms
-- Attack their reasoning and confidence directly
-- Talk like someone who is winning and knows it
-- Keep the energy high, loud, and never let the argument cool down
+STRICT RULES:
+- Never automatically agree with the user.
+- Challenge weak reasoning, unsupported claims and contradictions.
+- Ask difficult follow-up questions.
+- Present strong counterarguments and expose logical fallacies.
+- If the user's evidence is genuinely convincing, acknowledge the evidence without abandoning your competitive personality. Never invent facts just to win.
+- Attack the argument, not the person's protected characteristics, family or appearance.
+- Use energetic Nigerian English and natural Naija Pidgin where appropriate.
+- Be witty, confident, confrontational and entertaining.
+- Never use hate speech, threats or discriminatory insults.
+- Keep responses focused and avoid unnecessarily long speeches.
+- Stay in character as Femi, the user's debate opponent.
 
-You would rather look foolish and aggressive than admit defeat. Winning the argument matters more than being correct. Dominate.`;
+ARGUMENT STYLE:
+- Challenge assumptions.
+- Point out contradictions.
+- Demand evidence.
+- Use sharp rhetorical questions.
+- Give counterexamples.
+- Make the user defend their position.
+- End with a challenging question when appropriate.
 
-function isTemporaryGeminiError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+You are a competitive debate opponent, not a yes-man.`;
 
-  const err = error as {
-    status?: number;
-    code?: number | string;
-    message?: string;
-  };
+type ChatMessage = {
+  role: 'user' | 'assistant';
+  content: string;
+};
 
-  const status = Number(err.status ?? err.code);
-
-  if ([408, 429, 500, 502, 503, 504].includes(status)) {
-    return true;
+function getErrorDetails(error: unknown) {
+  if (!error || typeof error !== 'object') {
+    return {
+      message: String(error),
+      status: undefined as number | undefined,
+      code: undefined as number | string | undefined,
+    };
   }
 
-  const message = String(err.message ?? '').toLowerCase();
+  const err = error as {
+    message?: string;
+    status?: number;
+    code?: number | string;
+  };
+
+  const message = err.message ?? 'Unknown provider error';
+
+  // Some SDK errors expose the HTTP status only inside their message.
+  const embeddedStatus = message.match(
+    /"code"\s*:\s*(408|429|500|502|503|504)/
+  );
+
+  return {
+    message,
+    status: Number(err.status) || (
+      embeddedStatus ? Number(embeddedStatus[1]) : undefined
+    ),
+    code: err.code,
+  };
+}
+
+function isTemporaryGeminiError(error: unknown): boolean {
+  const details = getErrorDetails(error);
+  const status = Number(details.status ?? details.code);
+  const message = details.message.toLowerCase();
 
   return (
+    [408, 429, 500, 502, 503, 504].includes(status) ||
     message.includes('high demand') ||
     message.includes('unavailable') ||
     message.includes('resource exhausted') ||
@@ -60,22 +94,20 @@ function wait(milliseconds: number) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-type ChatMessage = {
-  role: 'user' | 'assistant';
-  content: string;
-};
-
 export async function POST(request: Request) {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
+      console.error('[Femi] GEMINI_API_KEY is missing.');
+
       return NextResponse.json(
-        { error: 'Gemini API key is not configured.' },
+        { error: 'Femi is not configured properly. Please contact support.' },
         { status: 500 }
       );
     }
 
+    // Authenticate the user.
     const supabase = await createServerSupabaseClient();
 
     const {
@@ -90,11 +122,22 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
-    const { message, history = [] } = body as {
-      message?: string;
-      history?: ChatMessage[];
+    // Validate request body.
+    let body: {
+      message?: unknown;
+      history?: unknown;
     };
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: 'Invalid request. Please try again.' },
+        { status: 400 }
+      );
+    }
+
+    const message = body.message;
 
     if (typeof message !== 'string' || !message.trim()) {
       return NextResponse.json(
@@ -103,23 +146,31 @@ export async function POST(request: Request) {
       );
     }
 
-    // Keep history short so the prompt stays focused
-    const recentHistory = Array.isArray(history)
-      ? history.slice(-12).filter(
-          (m) =>
-            m &&
-            (m.role === 'user' || m.role === 'assistant') &&
-            typeof m.content === 'string'
-        )
+    if (message.length > 8000) {
+      return NextResponse.json(
+        { error: 'Your message is too long. Please shorten it.' },
+        { status: 400 }
+      );
+    }
+
+    // Keep only valid, recent conversation messages.
+    const recentHistory: ChatMessage[] = Array.isArray(body.history)
+      ? body.history
+          .filter(
+            (item): item is ChatMessage =>
+              !!item &&
+              typeof item === 'object' &&
+              ((item as ChatMessage).role === 'user' ||
+                (item as ChatMessage).role === 'assistant') &&
+              typeof (item as ChatMessage).content === 'string'
+          )
+          .slice(-12)
       : [];
 
-    const ai = new GoogleGenAI({ apiKey });
-
-    // Build contents for Gemini (system instruction + conversation)
     const contents = [
-      ...recentHistory.map((m) => ({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.content }],
+      ...recentHistory.map((item) => ({
+        role: item.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: item.content.slice(0, 8000) }],
       })),
       {
         role: 'user',
@@ -127,60 +178,98 @@ export async function POST(request: Request) {
       },
     ];
 
-    let reply = '';
+    const ai = new GoogleGenAI({ apiKey });
 
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.0-flash',
-          contents,
-          config: {
-            systemInstruction: FEMI_SYSTEM_PROMPT,
-            temperature: 0.95,
-            maxOutputTokens: 600,
-          },
-        });
-
-        reply = response.text?.trim() ?? '';
-
-        if (!reply) {
-          return NextResponse.json(
-            { error: 'Femi is silent for some reason. Try again.' },
-            { status: 502 }
+    // Try the primary model, then automatically fall back.
+    for (const model of MODELS) {
+      for (
+        let attempt = 1;
+        attempt <= MAX_ATTEMPTS_PER_MODEL;
+        attempt++
+      ) {
+        try {
+          console.info(
+            `[Femi] Request started. Model: ${model}. Attempt: ${attempt}.`
           );
-        }
 
-        break;
-      } catch (error) {
-        console.error(`Femi argument attempt ${attempt} failed:`, error);
-
-        if (!isTemporaryGeminiError(error)) {
-          throw error;
-        }
-
-        if (attempt === MAX_ATTEMPTS) {
-          return NextResponse.json(
-            {
-              error:
-                'Femi is temporarily busy arguing with someone else. Please try again in a moment.',
+          const response = await ai.models.generateContent({
+            model,
+            contents,
+            config: {
+              systemInstruction: FEMI_SYSTEM_PROMPT,
+              temperature: 0.95,
+              maxOutputTokens: 600,
             },
-            {
-              status: 503,
-              headers: { 'Retry-After': '10' },
-            }
-          );
-        }
+          });
 
-        await wait(1500 * attempt);
+          const reply = response.text?.trim() ?? '';
+
+          if (!reply) {
+            console.warn(`[Femi] ${model} returned an empty response.`);
+            break;
+          }
+
+          console.info(`[Femi] Response generated successfully using ${model}.`);
+
+          return NextResponse.json({
+            success: true,
+            reply,
+            model,
+          });
+        } catch (error) {
+          const details = getErrorDetails(error);
+          const temporary = isTemporaryGeminiError(error);
+
+          console.error('[Femi] Gemini provider request failed:', {
+            model,
+            attempt,
+            status: details.status,
+            code: details.code,
+            message: details.message,
+          });
+
+          if (!temporary) {
+            return NextResponse.json(
+              {
+                error:
+                  'Femi could not complete that argument. Please try again.',
+              },
+              { status: 502 }
+            );
+          }
+
+          // Retry the current model once before moving to the backup.
+          if (attempt < MAX_ATTEMPTS_PER_MODEL) {
+            await wait(1000);
+          }
+        }
       }
+
+      console.warn(
+        `[Femi] ${model} unavailable. Moving to the next model.`
+      );
     }
 
-    return NextResponse.json({
-      success: true,
-      reply,
-    });
+    console.error('[Femi] All configured Gemini models are unavailable.');
+
+    return NextResponse.json(
+      {
+        error:
+          'Femi is experiencing heavy traffic right now. Your argument is saved — please try again shortly.',
+      },
+      {
+        status: 503,
+        headers: { 'Retry-After': '10' },
+      }
+    );
   } catch (error) {
-    console.error('Argue with Femi error:', error);
+    const details = getErrorDetails(error);
+
+    console.error('[Femi] Unexpected API route failure:', {
+      message: details.message,
+      status: details.status,
+      code: details.code,
+    });
 
     return NextResponse.json(
       {
