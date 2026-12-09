@@ -1,4 +1,607 @@
-import {AppShell} from '@/components/app-shell';import {BookOpen,CalendarDays,CheckCircle2,Clock3,Plus,Target,ArrowUpRight} from 'lucide-react';import Link from 'next/link';import {createServerSupabaseClient} from '@/lib/supabase-server';import {greeting,initials,formatDate} from '@/lib/utils';
-export default async function Dashboard(){let name='Student',courses:any[] = [],tasks:any[] = [],sessions:any[]=[];let configured=true;try{const db=await createServerSupabaseClient();const {data:{user}}=await db.auth.getUser();if(user){const [p,c,t,s]=await Promise.all([db.from('profiles').select('full_name').eq('id',user.id).maybeSingle(),db.from('courses').select('id,title,code,color').order('created_at',{ascending:false}).limit(4),db.from('tasks').select('id,title,due_at,status,priority').neq('status','done').order('due_at',{ascending:true}).limit(4),db.from('study_sessions').select('id,title,starts_at,ends_at,completed_at').gte('starts_at',new Date().toISOString()).order('starts_at').limit(3)]);name=p.data?.full_name||user.user_metadata?.full_name||'Student';courses=c.data||[];tasks=t.data||[];sessions=s.data||[]}}catch{configured=false}return <AppShell><section style={{display:'flex',justifyContent:'space-between',alignItems:'end',gap:20,marginBottom:25}}><div><div className="eyebrow">{formatDate(new Date())}</div><h1 style={{fontSize:30,margin:'8px 0 5px'}}>{greeting()}, {name.split(' ')[0]} <span>✦</span></h1><p className="muted" style={{fontSize:13,margin:0}}>A fresh day to learn something new.</p></div><Link href="/planner" className="btn"><Plus size={16}/> Plan a study session</Link></section>{!configured&&<div className="card" style={{padding:18,marginBottom:18,background:'#fff7e6',borderColor:'#f4dfad'}}><b>Connect your Supabase project</b><p className="muted" style={{fontSize:12,margin:'5px 0 0'}}>Copy .env.example to .env.local and add your Supabase URL and anon key. See README for setup instructions.</p></div>}<div className="grid-auto"><Stat icon={<BookOpen size={18}/>} label="My courses" value={String(courses.length)} note="Active learning spaces" color="#eee9ff"/><Stat icon={<CheckCircle2 size={18}/>} label="Open tasks" value={String(tasks.length)} note="Things to move forward" color="#e2f6ec"/><Stat icon={<CalendarDays size={18}/>} label="Upcoming sessions" value={String(sessions.length)} note="Your planned focus time" color="#fff0e8"/><Stat icon={<Target size={18}/>} label="Study streak" value="—" note="Tracking coming soon" color="#fff4d6"/></div><div style={{display:'grid',gridTemplateColumns:'1.25fr 1fr',gap:18,marginTop:20}}><section className="card" style={{padding:22}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}><h2 className="section-title">Your courses</h2><Link href="/courses" style={{fontSize:12,color:'#7658df',fontWeight:700}}>View all <ArrowUpRight size={13} style={{display:'inline'}}/></Link></div>{courses.length?courses.map(c=><div className="table-row" key={c.id}><div style={{display:'flex',alignItems:'center',gap:11}}><span style={{width:37,height:37,borderRadius:12,background:c.color||'#eee9ff',display:'grid',placeItems:'center',color:'#6c50ce'}}><BookOpen size={17}/></span><div><b style={{fontSize:13}}>{c.title}</b><div className="muted" style={{fontSize:11}}>{c.code}</div></div></div><span className="muted">›</span></div>):<Empty text="Your courses will appear here." href="/courses" action="Add your first course"/>}</section><section className="card" style={{padding:22}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}><h2 className="section-title">Tasks to tackle</h2><Link href="/tasks" style={{fontSize:12,color:'#7658df',fontWeight:700}}>See tasks</Link></div>{tasks.length?tasks.map(t=><div className="table-row" key={t.id}><div><b style={{fontSize:13}}>{t.title}</b><div className="muted" style={{fontSize:11}}>{t.due_at?`Due ${new Date(t.due_at).toLocaleDateString()}`:'No due date'}</div></div><span style={{fontSize:10,padding:'5px 8px',borderRadius:20,background:t.priority==='high'?'#ffe8e2':'#f1eff8',color:t.priority==='high'?'#bb5942':'#77748b'}}>{t.priority}</span></div>):<Empty text="No pending tasks. Nice work!" href="/tasks" action="Add a task"/>}</section></div><section className="card" style={{padding:22,marginTop:18}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}><div><h2 className="section-title">Coming up next</h2><p className="muted" style={{fontSize:12,margin:'5px 0'}}>Your upcoming study sessions</p></div><Link href="/timetable" className="btn secondary">Open timetable</Link></div>{sessions.length?sessions.map(s=><div className="table-row" key={s.id}><div style={{display:'flex',gap:12,alignItems:'center'}}><span style={{background:'#f0edff',color:'#7658df',padding:10,borderRadius:12}}><Clock3 size={17}/></span><div><b style={{fontSize:13}}>{s.title}</b><div className="muted" style={{fontSize:11}}>{new Date(s.starts_at).toLocaleString()}</div></div></div><span className="muted" style={{fontSize:11}}>{Math.round((new Date(s.ends_at).getTime()-new Date(s.starts_at).getTime())/60000)} min</span></div>):<Empty text="Your study sessions will show here." href="/planner" action="Create a session"/>}</section></AppShell>}
-function Stat({icon,label,value,note,color}:{icon:React.ReactNode,label:string,value:string,note:string,color:string}){return <div className="card" style={{padding:18}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><span className="muted" style={{fontSize:12,fontWeight:600}}>{label}</span><span style={{background:color,padding:9,borderRadius:11,color:'#6e55c5'}}>{icon}</span></div><div className="stat-number" style={{marginTop:12}}>{value}</div><div className="muted" style={{fontSize:11,marginTop:4}}>{note}</div></div>}
-function Empty({text,href,action}:{text:string,href:string,action:string}){return <div style={{padding:'24px 5px',textAlign:'center'}}><p className="muted" style={{fontSize:12}}>{text}</p><Link href={href} style={{fontSize:12,color:'#7658df',fontWeight:700}}>{action} →</Link></div>}
+
+import { AppShell } from '@/components/app-shell';
+import {
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  Plus,
+  Target,
+  ArrowUpRight,
+  Sparkles,
+  GraduationCap,
+} from 'lucide-react';
+import Link from 'next/link';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
+import { greeting, formatDate } from '@/lib/utils';
+
+export default async function Dashboard() {
+  let name = 'Student';
+  let courses: any[] = [];
+  let tasks: any[] = [];
+  let sessions: any[] = [];
+  let configured = true;
+
+  try {
+    const db = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await db.auth.getUser();
+
+    if (user) {
+      const [p, c, t, s] = await Promise.all([
+        db.from('profiles')
+          .select('full_name')
+          .eq('id', user.id)
+          .maybeSingle(),
+
+        db.from('courses')
+          .select('id,title,code,color')
+          .order('created_at', { ascending: false })
+          .limit(4),
+
+        db.from('tasks')
+          .select('id,title,due_at,status,priority')
+          .neq('status', 'done')
+          .order('due_at', { ascending: true })
+          .limit(4),
+
+        db.from('study_sessions')
+          .select('id,title,starts_at,ends_at,completed_at')
+          .gte('starts_at', new Date().toISOString())
+          .order('starts_at')
+          .limit(3),
+      ]);
+
+      name =
+        p.data?.full_name ||
+        user.user_metadata?.full_name ||
+        'Student';
+
+      courses = c.data || [];
+      tasks = t.data || [];
+      sessions = s.data || [];
+    }
+  } catch {
+    configured = false;
+  }
+
+  return (
+    <AppShell>
+      <div style={{ maxWidth: 1250, margin: '0 auto' }}>
+
+        {/* Welcome section */}
+        <section
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 20,
+            marginBottom: 28,
+          }}
+        >
+          <div>
+            <div className="eyebrow">{formatDate(new Date())}</div>
+
+            <h1
+              style={{
+                fontSize: 30,
+                margin: '9px 0 7px',
+                fontWeight: 800,
+              }}
+            >
+              {greeting()}, {name.split(' ')[0]} 👋
+            </h1>
+
+            <p
+              className="muted"
+              style={{ fontSize: 13, margin: 0 }}
+            >
+              Every great achievement starts with a little progress.
+            </p>
+          </div>
+
+          <Link href="/planner" className="btn">
+            <Plus size={16} />
+            Plan a study session
+          </Link>
+        </section>
+
+        {/* Supabase warning */}
+        {!configured && (
+          <div
+            className="card"
+            style={{
+              padding: 18,
+              marginBottom: 20,
+              background: '#fff7e6',
+              borderColor: '#f4dfad',
+            }}
+          >
+            <b>Connect your Supabase project</b>
+            <p
+              className="muted"
+              style={{ fontSize: 12, margin: '5px 0 0' }}
+            >
+              Check your Supabase environment variables and setup.
+            </p>
+          </div>
+        )}
+
+        {/* Welcome banner */}
+        <section
+          style={{
+            background: 'linear-gradient(115deg, #7655e8 0%, #9878f1 100%)',
+            borderRadius: 22,
+            padding: '25px 27px',
+            color: '#fff',
+            marginBottom: 23,
+            position: 'relative',
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ position: 'relative', zIndex: 1, maxWidth: 520 }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+                background: 'rgba(255,255,255,.17)',
+                padding: '6px 11px',
+                borderRadius: 30,
+                fontSize: 10,
+                fontWeight: 700,
+                marginBottom: 13,
+              }}
+            >
+              <Sparkles size={13} />
+              YOUR LEARNING JOURNEY
+            </div>
+
+            <h2
+              style={{
+                fontSize: 23,
+                margin: '0 0 8px',
+                lineHeight: 1.3,
+              }}
+            >
+              Small steps. Big achievements.
+            </h2>
+
+            <p
+              style={{
+                fontSize: 12,
+                lineHeight: 1.7,
+                color: 'rgba(255,255,255,.85)',
+                margin: '0 0 18px',
+              }}
+            >
+              Stay consistent, keep learning and make every study
+              session count. Your future self will thank you.
+            </p>
+
+            <Link
+              href="/study-library"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                background: '#fff',
+                color: '#704bd8',
+                padding: '10px 14px',
+                borderRadius: 11,
+                fontSize: 11,
+                fontWeight: 800,
+              }}
+            >
+              Explore AI Study Library
+              <ArrowUpRight size={14} />
+            </Link>
+          </div>
+
+          <div
+            style={{
+              position: 'absolute',
+              right: 35,
+              top: -38,
+              width: 180,
+              height: 180,
+              borderRadius: '50%',
+              background: 'rgba(255,255,255,.09)',
+            }}
+          />
+
+          <div
+            style={{
+              position: 'absolute',
+              right: 85,
+              bottom: -85,
+              width: 180,
+              height: 180,
+              borderRadius: '50%',
+              background: 'rgba(255,255,255,.08)',
+            }}
+          />
+
+          <GraduationCap
+            size={95}
+            style={{
+              position: 'absolute',
+              right: 65,
+              bottom: 18,
+              opacity: 0.18,
+            }}
+          />
+        </section>
+
+        {/* Statistics */}
+        <div className="grid-auto" style={{ marginBottom: 23 }}>
+          <Stat
+            icon={<BookOpen size={19} />}
+            label="My courses"
+            value={String(courses.length)}
+            note="Your learning spaces"
+            color="#eee9ff"
+          />
+
+          <Stat
+            icon={<CheckCircle2 size={19} />}
+            label="Open tasks"
+            value={String(tasks.length)}
+            note="Tasks to complete"
+            color="#e2f6ec"
+          />
+
+          <Stat
+            icon={<CalendarDays size={19} />}
+            label="Upcoming sessions"
+            value={String(sessions.length)}
+            note="Planned study time"
+            color="#fff0e8"
+          />
+
+          <Stat
+            icon={<Target size={19} />}
+            label="Study streak"
+            value="—"
+            note="Tracking coming soon"
+            color="#fff4d6"
+          />
+        </div>
+
+        {/* Courses and tasks */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 18,
+            alignItems: 'stretch',
+            marginBottom: 20,
+          }}
+        >
+          <section
+            className="card"
+            style={{
+              padding: 22,
+              flex: '1.25 1 340px',
+              minWidth: 0,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 13,
+              }}
+            >
+              <div>
+                <h2 className="section-title">Your courses</h2>
+                <p className="muted" style={{ fontSize: 11, margin: '5px 0 0' }}>
+                  Keep up with your learning
+                </p>
+              </div>
+
+              <Link
+                href="/courses"
+                style={{
+                  fontSize: 11,
+                  color: '#7658df',
+                  fontWeight: 700,
+                }}
+              >
+                View all <ArrowUpRight size={13} style={{ display: 'inline' }} />
+              </Link>
+            </div>
+
+            {courses.length ? (
+              courses.map((c) => (
+                <div className="table-row" key={c.id}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: 13,
+                        background: c.color || '#eee9ff',
+                        display: 'grid',
+                        placeItems: 'center',
+                        color: '#6c50ce',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <BookOpen size={18} />
+                    </span>
+
+                    <div style={{ minWidth: 0 }}>
+                      <b style={{ fontSize: 13 }}>{c.title}</b>
+                      <div className="muted" style={{ fontSize: 11, marginTop: 3 }}>
+                        {c.code || 'Course'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <Link
+                    href="/courses"
+                    style={{ color: '#aaa5bb', fontSize: 19 }}
+                    aria-label={`View ${c.title}`}
+                  >
+                    ›
+                  </Link>
+                </div>
+              ))
+            ) : (
+              <Empty
+                text="Your courses will appear here."
+                href="/courses"
+                action="Add your first course"
+              />
+            )}
+          </section>
+
+          <section
+            className="card"
+            style={{
+              padding: 22,
+              flex: '1 1 300px',
+              minWidth: 0,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 13,
+              }}
+            >
+                <div>
+                  <h2 className="section-title">Tasks to tackle</h2>
+                  <p className="muted" style={{ fontSize: 11, margin: '5px 0 0' }}>
+                    One step at a time
+                  </p>
+                </div>
+
+                <Link
+                  href="/tasks"
+                  style={{
+                    fontSize: 11,
+                    color: '#7658df',
+                    fontWeight: 700,
+                  }}
+                >
+                  See all
+                </Link>
+            </div>
+
+            {tasks.length ? (
+              tasks.map((t) => (
+                <div className="table-row" key={t.id}>
+                  <div style={{ minWidth: 0 }}>
+                    <b style={{ fontSize: 12 }}>{t.title}</b>
+                    <div className="muted" style={{ fontSize: 10, marginTop: 4 }}>
+                      {t.due_at
+                        ? `Due ${new Date(t.due_at).toLocaleDateString()}`
+                        : 'No due date'}
+                    </div>
+                  </div>
+
+                  <span
+                    style={{
+                      fontSize: 9,
+                      padding: '5px 9px',
+                      borderRadius: 20,
+                      background:
+                        t.priority === 'high' ? '#ffe8e2' : '#f1eff8',
+                      color:
+                        t.priority === 'high' ? '#bb5942' : '#77748b',
+                      textTransform: 'capitalize',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {t.priority || 'Normal'}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <Empty
+                text="No pending tasks. Nice work!"
+                href="/tasks"
+                action="Add a task"
+              />
+            )}
+          </section>
+        </div>
+
+        {/* Upcoming sessions */}
+        <section className="card" style={{ padding: 22 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 12,
+              marginBottom: 12,
+            }}
+          >
+            <div>
+              <h2 className="section-title">Coming up next</h2>
+              <p className="muted" style={{ fontSize: 11, margin: '5px 0 0' }}>
+                Your upcoming study sessions
+              </p>
+            </div>
+
+            <Link href="/timetable" className="btn secondary">
+              Open timetable
+            </Link>
+          </div>
+
+          {sessions.length ? (
+            sessions.map((s) => (
+              <div className="table-row" key={s.id}>
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 12,
+                    alignItems: 'center',
+                    minWidth: 0,
+                  }}
+                >
+                  <span
+                    style={{
+                      background: '#f0edff',
+                      color: '#7658df',
+                      padding: 11,
+                      borderRadius: 12,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Clock3 size={18} />
+                  </span>
+
+                  <div style={{ minWidth: 0 }}>
+                    <b style={{ fontSize: 12 }}>{s.title}</b>
+                    <div className="muted" style={{ fontSize: 10, marginTop: 4 }}>
+                      {new Date(s.starts_at).toLocaleString()}
+                    </div>
+                  </div>
+                </div>
+
+                <span
+                  className="muted"
+                  style={{ fontSize: 10, flexShrink: 0 }}
+                >
+                  {Math.round(
+                    (new Date(s.ends_at).getTime() -
+                      new Date(s.starts_at).getTime()) /
+                      60000
+                  )}{' '}
+                  min
+                </span>
+              </div>
+            ))
+          ) : (
+            <Empty
+              text="Your study sessions will show here."
+              href="/planner"
+              action="Create a session"
+            />
+          )}
+        </section>
+
+      </div>
+    </AppShell>
+  );
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+  note,
+  color,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  note: string;
+  color: string;
+}) {
+  return (
+    <div className="card" style={{ padding: 19 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        <span
+          className="muted"
+          style={{ fontSize: 11, fontWeight: 700 }}
+        >
+          {label}
+        </span>
+
+        <span
+          style={{
+            background: color,
+            padding: 10,
+            borderRadius: 12,
+            color: '#6e55c5',
+            display: 'grid',
+            placeItems: 'center',
+          }}
+        >
+          {icon}
+        </span>
+      </div>
+
+      <div className="stat-number" style={{ marginTop: 13 }}>
+        {value}
+      </div>
+
+      <div className="muted" style={{ fontSize: 10, marginTop: 4 }}>
+        {note}
+      </div>
+    </div>
+  );
+}
+
+function Empty({
+  text,
+  href,
+  action,
+}: {
+  text: string;
+  href: string;
+  action: string;
+}) {
+  return (
+    <div style={{ padding: '28px 8px', textAlign: 'center' }}>
+      <p className="muted" style={{ fontSize: 12 }}>
+        {text}
+      </p>
+
+      <Link
+        href={href}
+        style={{
+          fontSize: 11,
+          color: '#7658df',
+          fontWeight: 700,
+        }}
+      >
+        {action} →
+      </Link>
+    </div>
+  );
+}

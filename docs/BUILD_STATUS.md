@@ -1,31 +1,29 @@
-# StudyBloom build status
+# Khalid Study build status
 
-## Included in this code drop
+## Included in this source update
 
-- [x] Next.js application scaffold and responsive visual foundation
-- [x] Supabase browser and server clients
-- [x] Authentication pages (email/password sign-up and sign-in)
-- [x] Protected-route middleware
-- [x] Dashboard data queries
-- [x] Create/list/delete flows for courses, tasks, study sessions, lecture schedules, notes, flashcards, quizzes and examinations
-- [x] Student profile settings
-- [x] Notification list and mark-as-read action
-- [x] Analytics counters based on persisted records
-- [x] Original SQL migrations and RLS test artifacts preserved
+- [x] Responsive public landing page with working sign-in and registration calls to action.
+- [x] Supabase email/password sign-in and account registration.
+- [x] Password visibility control and minimum-length feedback during registration.
+- [x] Friendly authentication error states without exposing raw server diagnostics to students.
+- [x] Password recovery request and reset pages; public middleware access for both routes.
+- [x] Desktop quick search with matching destinations, keyboard navigation, Escape-to-close, and Ctrl/Cmd+K shortcut.
+- [x] Active-state mobile navigation.
+- [x] Course/subject code is optional and no longer restricted to a department-specific code pattern by the compatibility migration.
+- [x] MCQ flashcard data fields and active practice flow, including answer feedback, scoring and missed-question revision.
+- [x] AI Study Library upload, summary and flashcard-generation interface.
+- [x] Attachment workflows for supported record sections.
+- [x] Database compatibility migration and deployment checklist.
 
-## Not yet complete / needs validation
+## Verification status
 
-- [ ] Install dependencies and run a full Next.js production build
-- [ ] Configure a real Supabase project and apply migrations
-- [ ] Verify email confirmation and password reset end-to-end
-- [ ] Complete semester/session onboarding and link courses to semesters
-- [ ] Add update/edit forms and richer course/topic detail views
-- [ ] Implement flashcard review and spaced repetition actions
-- [ ] Implement quiz question authoring, quiz-taking and result history
-- [ ] Add recurring study schedule expansion and overlap detection UX
-- [ ] Add notification generation and scheduled delivery
-- [ ] Add upload UI and test real Supabase Storage restrictions
-- [ ] Add automated unit, integration and browser tests
-- [ ] Accessibility, performance, security-header and production deployment review
+- [x] TypeScript/TSX syntax transpilation check across 75 source files: no syntax diagnostics.
+- [ ] Full TypeScript typecheck with project dependencies installed.
+- [ ] Next.js production build.
+- [ ] End-to-end sign-up, email confirmation, sign-in and password recovery against the production Supabase project.
+- [ ] Apply migrations to the target Supabase project and verify existing data remains accessible.
+- [ ] Verify storage policies and upload/download/delete flows against the target Supabase project.
+- [ ] Test AI generation against the configured Gemini API key.
+- [ ] Browser QA on desktop and mobile, including keyboard-only navigation.
 
-No production deployment or live Supabase validation has been performed in this build session.
+A complete production build and live Supabase/Gemini validation have not yet been completed in this environment because package installation could not finish. Do not treat this source update as production-verified until the remaining checks pass.

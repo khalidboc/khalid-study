@@ -18,6 +18,7 @@ import {
   Bell,
   Layers,
   FileText,
+  MessageCircle,
 } from 'lucide-react';
 
 import { createClient } from '@/lib/supabase';
@@ -40,6 +41,7 @@ const groups = [
       ['/learn/flashcards', 'Flashcards', Layers],
       ['/learn/quizzes', 'Quizzes', GraduationCap],
       ['/study-library', 'AI Study Library', FileText],
+      ['/argue-with-femi', 'Argue with Femi', MessageCircle],
       ['/exams', 'Examinations', Clock3],
     ],
   },

@@ -1,4 +1,4 @@
-# StudyBloom: implementation plan and status
+# Khalid Study: implementation plan and status
 
 _Last updated 2026-12-07._
 
