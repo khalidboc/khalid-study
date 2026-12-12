@@ -1002,3 +1002,146 @@ video {
 .femi-bubble-wrap.user .femi-bubble-label {
   opacity: 0.9;
 }
+
+/* ===== Extra mobile polish (StudyBloom improvements) ===== */
+
+/* Shared tab switcher used on Flashcards / Planner / Quizzes / Timetable */
+.flash-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(124, 92, 252, 0.08);
+  border-radius: 12px;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.flash-tabs::-webkit-scrollbar {
+  display: none;
+}
+.flash-tabs .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5b5670;
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 40px;
+}
+.flash-tabs .tab.active {
+  background: #fff;
+  color: #4c1d95;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+@media (max-width: 720px) {
+  /* Bottom nav: clearer, larger touch targets */
+  .mobile-nav {
+    display: flex;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid #eeedf4;
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(36, 33, 58, 0.12);
+    padding: 6px 4px;
+    justify-content: space-around;
+    align-items: stretch;
+  }
+
+  .mobile-nav a {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 8px 4px;
+    min-height: 52px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #8b879e;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-nav a.active {
+    color: #6948db;
+    background: #f0edff;
+  }
+
+  /* Page headers stack cleanly */
+  .eyebrow {
+    font-size: 10px;
+  }
+
+  h1 {
+    font-size: 24px !important;
+    line-height: 1.2;
+  }
+
+  /* Forms / inputs: 16px prevents iOS zoom */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Stat cards breathe on narrow screens */
+  .stat-number {
+    font-size: 1.5rem;
+  }
+
+  /* Cards don't feel cramped */
+  .card {
+    border-radius: 16px;
+  }
+
+  /* Secondary buttons full-width friendly in stacked toolbars */
+  .review-actions,
+  .exam-nav,
+  .tt-toolbar {
+    width: 100%;
+  }
+
+  .review-actions .btn,
+  .tt-toolbar .btn {
+    flex: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  .flash-tabs .tab {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .flash-tabs .tab svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* Single-column stats already set; tighten gaps */
+  .grid-auto {
+    gap: 8px;
+  }
+}
+
+/* Sticky safe content above bottom nav */
+@media (max-width: 720px) {
+  .main-area {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}

@@ -1,8 +1,8 @@
-
 'use client';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import {
   BookOpen,
   CalendarDays,
@@ -58,6 +58,34 @@ const groups = [
 export function Sidebar() {
   const path = usePathname();
   const router = useRouter();
+  const [dueCount, setDueCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDue() {
+      try {
+        const db = createClient();
+        const { count, error } = await db
+          .from('flashcards')
+          .select('id', { count: 'exact', head: true })
+          .lte('due_at', new Date().toISOString());
+
+        if (!cancelled && !error) {
+          setDueCount(count || 0);
+        }
+      } catch {
+        // Silent — badge is optional enhancement
+      }
+    }
+
+    loadDue();
+    const timer = setInterval(loadDue, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [path]);
 
   async function signOut() {
     try {
@@ -79,20 +107,31 @@ export function Sidebar() {
         <div key={group.label} style={{ marginBottom: 20 }}>
           <div className="nav-label">{group.label}</div>
 
-          {group.items.map(([href, label, Icon]) => (
-            <Link
-              className={`nav-link ${
-                path === href || (href !== '/dashboard' && path.startsWith(`${href}/`))
-                  ? 'active'
-                  : ''
-              }`}
-              href={href}
-              key={href}
-            >
-              <Icon size={17} />
-              {label}
-            </Link>
-          ))}
+          {group.items.map(([href, label, Icon]) => {
+            const active =
+              path === href ||
+              (href !== '/dashboard' && path.startsWith(`${href}/`));
+            const showBadge = href === '/learn/flashcards' && dueCount > 0;
+
+            return (
+              <Link
+                className={`nav-link ${active ? 'active' : ''}`}
+                href={href}
+                key={href}
+              >
+                <Icon size={17} />
+                <span style={{ flex: 1 }}>{label}</span>
+                {showBadge && (
+                  <span
+                    className="nav-badge"
+                    title={`${dueCount} flashcard${dueCount === 1 ? '' : 's'} due`}
+                  >
+                    {dueCount > 99 ? '99+' : dueCount}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </div>
       ))}
 
@@ -116,7 +155,9 @@ export function Sidebar() {
             margin: '5px 0 0',
           }}
         >
-          A focused session today is a gift to your future self.
+          {dueCount > 0
+            ? `${dueCount} flashcard${dueCount === 1 ? '' : 's'} waiting for review.`
+            : 'A focused session today is a gift to your future self.'}
         </p>
       </div>
 
@@ -133,6 +174,23 @@ export function Sidebar() {
         <LogOut size={17} />
         Sign out
       </button>
+
+      <style jsx>{`
+        .nav-badge {
+          min-width: 20px;
+          height: 20px;
+          padding: 0 6px;
+          border-radius: 999px;
+          background: #7c5cfc;
+          color: #fff;
+          font-size: 11px;
+          font-weight: 700;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          line-height: 1;
+        }
+      `}</style>
     </aside>
   );
 }

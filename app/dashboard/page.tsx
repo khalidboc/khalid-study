@@ -10,10 +10,19 @@ import {
   ArrowUpRight,
   Sparkles,
   GraduationCap,
+  Layers,
+  Flame,
 } from 'lucide-react';
 import Link from 'next/link';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { greeting, formatDate } from '@/lib/utils';
+import {
+  studyStreak,
+  totalStudyMinutes,
+  formatHours,
+  dueLabel,
+  streakLabel,
+} from '@/lib/study-metrics';
 
 export default async function Dashboard() {
   let name = 'Student';
@@ -21,6 +30,10 @@ export default async function Dashboard() {
   let tasks: any[] = [];
   let sessions: any[] = [];
   let configured = true;
+  let dueCards = 0;
+  let streak = 0;
+  let studyHoursLabel = '0 h';
+  let timezone = 'Africa/Lagos';
 
   try {
     const db = await createServerSupabaseClient();
@@ -29,9 +42,11 @@ export default async function Dashboard() {
     } = await db.auth.getUser();
 
     if (user) {
-      const [p, c, t, s] = await Promise.all([
+      const nowIso = new Date().toISOString();
+
+      const [p, c, t, s, due, history] = await Promise.all([
         db.from('profiles')
-          .select('full_name')
+          .select('full_name, timezone')
           .eq('id', user.id)
           .maybeSingle(),
 
@@ -48,23 +63,40 @@ export default async function Dashboard() {
 
         db.from('study_sessions')
           .select('id,title,starts_at,ends_at,completed_at')
-          .gte('starts_at', new Date().toISOString())
+          .gte('starts_at', nowIso)
           .order('starts_at')
           .limit(3),
+
+        db.from('flashcards')
+          .select('id', { count: 'exact', head: true })
+          .lte('due_at', nowIso),
+
+        db.from('study_sessions')
+          .select('starts_at, ends_at, completed_at')
+          .not('completed_at', 'is', null)
+          .order('starts_at', { ascending: false })
+          .limit(120),
       ]);
 
       name =
         p.data?.full_name ||
         user.user_metadata?.full_name ||
         'Student';
+      timezone = p.data?.timezone || 'Africa/Lagos';
 
       courses = c.data || [];
       tasks = t.data || [];
       sessions = s.data || [];
+      dueCards = due.count || 0;
+
+      const historyRows = history.data || [];
+      streak = studyStreak(historyRows, new Date(), timezone);
+      studyHoursLabel = formatHours(totalStudyMinutes(historyRows));
     }
   } catch {
     configured = false;
   }
+
 
   return (
     <AppShell>
@@ -238,37 +270,83 @@ export default async function Dashboard() {
         {/* Statistics */}
         <div className="grid-auto" style={{ marginBottom: 23 }}>
           <Stat
-            icon={<BookOpen size={19} />}
-            label="My courses"
-            value={String(courses.length)}
-            note="Your learning spaces"
+            icon={<Flame size={19} />}
+            label="Study streak"
+            value={String(streak)}
+            note={streakLabel(streak)}
+            color="#fff4d6"
+          />
+
+          <Stat
+            icon={<Layers size={19} />}
+            label="Flashcards due"
+            value={String(dueCards)}
+            note={dueLabel(dueCards)}
             color="#eee9ff"
+          />
+
+          <Stat
+            icon={<Clock3 size={19} />}
+            label="Study time logged"
+            value={studyHoursLabel}
+            note="Completed sessions"
+            color="#e2f6ec"
           />
 
           <Stat
             icon={<CheckCircle2 size={19} />}
             label="Open tasks"
             value={String(tasks.length)}
-            note="Tasks to complete"
-            color="#e2f6ec"
-          />
-
-          <Stat
-            icon={<CalendarDays size={19} />}
-            label="Upcoming sessions"
-            value={String(sessions.length)}
-            note="Planned study time"
+            note="Still on your list"
             color="#fff0e8"
           />
-
-          <Stat
-            icon={<Target size={19} />}
-            label="Study streak"
-            value="—"
-            note="Tracking coming soon"
-            color="#fff4d6"
-          />
         </div>
+
+        {dueCards > 0 && (
+          <Link
+            href="/learn/flashcards"
+            className="card"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 14,
+              padding: '16px 18px',
+              marginBottom: 20,
+              textDecoration: 'none',
+              background: 'linear-gradient(90deg, #f5f0ff, #fff)',
+              borderColor: 'rgba(124, 92, 252, 0.18)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  background: 'rgba(124, 92, 252, 0.12)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  color: '#6d28d9',
+                }}
+              >
+                <Layers size={18} />
+              </span>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>
+                  {dueLabel(dueCards)} for review
+                </div>
+                <p className="muted" style={{ margin: '3px 0 0', fontSize: 12 }}>
+                  Spaced repetition works best when you clear due cards daily.
+                </p>
+              </div>
+            </div>
+            <span className="btn secondary" style={{ whiteSpace: 'nowrap' }}>
+              Review now <ArrowUpRight size={15} />
+            </span>
+          </Link>
+        )}
+
 
         {/* Courses and tasks */}
         <div

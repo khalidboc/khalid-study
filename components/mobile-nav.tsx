@@ -4,18 +4,18 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BookOpen,
-  ClipboardList,
-  Flame,
+  Layers,
   LayoutDashboard,
-  Library,
+  Target,
+  CalendarDays,
 } from 'lucide-react';
 
 const items = [
   { href: '/dashboard', label: 'Home', Icon: LayoutDashboard },
   { href: '/courses', label: 'Courses', Icon: BookOpen },
-  { href: '/study-library', label: 'Library', Icon: Library },
-  { href: '/argue-with-femi', label: 'Femi', Icon: Flame },
-  { href: '/tasks', label: 'Tasks', Icon: ClipboardList },
+  { href: '/learn/flashcards', label: 'Cards', Icon: Layers },
+  { href: '/timetable', label: 'Timetable', Icon: CalendarDays },
+  { href: '/planner', label: 'Planner', Icon: Target },
 ];
 
 export function MobileNav() {
@@ -35,7 +35,7 @@ export function MobileNav() {
             className={active ? 'active' : undefined}
             aria-current={active ? 'page' : undefined}
           >
-            <Icon size={18} />
+            <Icon size={20} strokeWidth={active ? 2.4 : 2} />
             <span>{label}</span>
           </Link>
         );

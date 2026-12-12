@@ -12,6 +12,7 @@ import {
   LockKeyhole,
   UserRound,
   CheckCircle2,
+  ArrowLeft,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 
@@ -79,10 +80,12 @@ function friendlyAuthError(error: unknown, mode: AuthMode): string {
 
 export function AuthForm({ mode }: { mode: AuthMode }) {
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
+  const [pendingEmail, setPendingEmail] = useState('');
 
   const router = useRouter();
 
@@ -117,6 +120,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           email,
           password: enteredPassword,
           options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
             data: {
               full_name: String(form.get('full_name') || '').trim(),
             },
@@ -125,17 +129,15 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
 
         if (authError) throw authError;
 
-        setMessage(
-          data.session
-            ? 'Your account is ready. Taking you to your study space…'
-            : 'Your account has been created. Check your email for the confirmation link, then come back to sign in.'
-        );
-
         if (data.session) {
+          setMessage('Your account is ready. Taking you to your study space…');
+
           window.setTimeout(() => {
             router.replace('/dashboard');
             router.refresh();
           }, 900);
+        } else {
+          setPendingEmail(email);
         }
       }
     } catch (caught) {
@@ -146,7 +148,131 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     }
   }
 
+  async function resendConfirmation() {
+    if (!pendingEmail || resending) return;
+
+    setResending(true);
+    setError('');
+    setMessage('');
+
+    try {
+      const supabase = createClient();
+
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: pendingEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+
+      if (resendError) throw resendError;
+
+      setMessage('A new confirmation email has been sent. Please check your inbox.');
+    } catch (caught) {
+      console.error('[Khalid Study confirmation resend]', caught);
+      setError(
+        friendlyAuthError(caught, 'register') ||
+        'We could not resend your confirmation email. Please try again.'
+      );
+    } finally {
+      setResending(false);
+    }
+  }
+
   const passwordLength = password.length >= 8;
+
+  if (mode === 'register' && pendingEmail) {
+    return (
+      <div className="auth-form" style={{ textAlign: 'center' }}>
+        <div
+          style={{
+            width: 68,
+            height: 68,
+            margin: '0 auto 22px',
+            borderRadius: 22,
+            background: '#eee9ff',
+            display: 'grid',
+            placeItems: 'center',
+            color: '#7658df',
+          }}
+        >
+          <Mail size={30} />
+        </div>
+
+        <h2 style={{ fontSize: 25, marginBottom: 12 }}>
+          Check your inbox!
+        </h2>
+
+        <p className="muted" style={{ fontSize: 14, lineHeight: 1.8 }}>
+          We've created your account. Please open the confirmation link
+          sent to:
+        </p>
+
+        <p style={{ fontWeight: 700, margin: '14px 0 20px', wordBreak: 'break-word' }}>
+          {pendingEmail}
+        </p>
+
+        <div
+          style={{
+            background: '#f7f5ff',
+            padding: 18,
+            borderRadius: 14,
+            fontSize: 13,
+            color: '#68647c',
+            lineHeight: 1.8,
+            marginBottom: 20,
+          }}
+        >
+          After confirming your email, you'll be able to sign in and
+          access your personal study space.
+        </div>
+
+        {error && (
+          <div className="auth-alert error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {message && (
+          <div className="auth-alert success" role="status">
+            {message}
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="btn auth-submit"
+          onClick={resendConfirmation}
+          disabled={resending}
+        >
+          {resending ? (
+            <>
+              <LoaderCircle size={17} className="spin" />
+              Sending email…
+            </>
+          ) : (
+            'Resend confirmation email'
+          )}
+        </button>
+
+        <p className="auth-switch" style={{ marginTop: 22 }}>
+          Already confirmed? <Link href="/login">Sign in</Link>
+        </p>
+
+        <p style={{ marginTop: 18 }}>
+          <Link
+            href="/register"
+            className="auth-inline-link"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            <ArrowLeft size={14} />
+            Back to registration
+          </Link>
+        </p>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={submit} className="auth-form">
